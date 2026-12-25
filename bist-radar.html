@@ -3,104 +3,240 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BIST 15Dk Radar</title>
+  <title>BIST Rapor - Endeks &amp; Hisse</title>
   <style>
-    :root { --bg:#0f172a; --card:#1e293b; --txt:#f8fafc; --muted:#94a3b8; --up:#22c55e; --dn:#ef4444; --acc:#38bdf8; }
-    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
-    body { margin:0; background:var(--bg); color:var(--txt); padding:14px; }
-    h1 { font-size:1.1rem; margin:0 0 4px; }
-    .sub { color:var(--muted); font-size:0.8rem; margin-bottom:12px; }
-    textarea { width:100%; min-height:110px; border-radius:10px; border:1px solid #334155; background:#020617; color:var(--txt); padding:10px; font-size:0.9rem; }
-    .row { display:flex; gap:8px; margin:10px 0; flex-wrap:wrap; }
-    button { border:0; border-radius:8px; padding:9px 12px; font-weight:600; cursor:pointer; background:var(--acc); color:#020617; }
-    button.sec { background:#334155; color:var(--txt); }
-    .tabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; margin-bottom:10px; }
-    .tab { background:var(--card); color:var(--muted); padding:7px 10px; border-radius:8px; font-size:0.8rem; white-space:nowrap; }
-    .tab.active { background:var(--acc); color:#020617; font-weight:700; }
-    .card { background:var(--card); border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; }
-    .up { color:var(--up); font-weight:700; }
-    .dn { color:var(--dn); font-weight:700; }
-    .meta { color:var(--muted); font-size:0.78rem; }
+    :root {
+      --bg: #0b111a;
+      --panel: #121b27;
+      --panel-2: #182434;
+      --border: #253447;
+      --txt: #e6edf5;
+      --muted: #8fa3b8;
+      --up: #16a34a;
+      --up-bg: rgba(22, 163, 74, 0.14);
+      --dn: #ef4444;
+      --dn-bg: rgba(239, 68, 68, 0.14);
+      --acc: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--txt); padding: 14px; }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px;
+    }
+    .title { font-size: 1rem; font-weight: 700; }
+    .sub { font-size: 0.78rem; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, button {
+      background: var(--panel-2); color: var(--txt); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; cursor: pointer;
+    }
+    button.primary { background: var(--acc); color: #061018; border: 0; font-weight: 700; }
+    .idx-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
+    .idx-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+    }
+    .idx-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+    .idx-code { font-weight: 700; font-size: 0.95rem; }
+    .idx-name { color: var(--muted); font-size: 0.75rem; }
+    .idx-val { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+    }
+    .up { color: #4ade80; background: var(--up-bg); }
+    .dn { color: #f87171; background: var(--dn-bg); }
+    .table-wrap {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; font-size: 0.86rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    th { background: var(--panel-2); color: var(--muted); font-weight: 600; position: sticky; top: 0; }
+    tr:last-child td { border-bottom: 0; }
+    .sym { font-weight: 700; color: var(--txt); }
+    .drawer {
+      margin-top: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      display: none;
+    }
+    .drawer.open { display: block; }
+    textarea {
+      width: 100%; min-height: 150px; background: #070c12; color: var(--txt);
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 0.82rem;
+    }
   </style>
 </head>
 <body>
-  <h1>BIST 4-Kural Mobil Pano</h1>
-  <div class="sub">Format: <code>THYAO +5.4 1.25 0</code> (Kod, %Fark, Hacim/Ort20, 3GünEnAz%3Düşüş: 1/0)</div>
-  <textarea id="raw" placeholder="Örnek:&#10;THYAO +5.6 1.35 0&#10;SASA -5.8 1.40 0&#10;HEKTS -3.5 1.15 1&#10;ASELS +1.2 1.22 0"></textarea>
-  <div class="row">
-    <button onclick="pasteFromClipboard()">Panodan Yapıştır</button>
-    <button onclick="render()">Listeyi Güncelle</button>
-    <button class="sec" onclick="clearAll()">Temizle</button>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <div class="title">BIST Rapor (Örnek Veri · 25 Hisse · 15 Dk Gecikmeli Kurgu)</div>
+        <div class="sub" id="metaInfo">Yurt içi endeksler ve BIST Tüm hisse farkları</div>
+      </div>
+      <div class="controls">
+        <label for="sortSelect" class="sub">Sıralama:</label>
+        <select id="sortSelect" onchange="render()">
+          <option value="d1" selected>Günlük Fark (1G)</option>
+          <option value="d2">2 Günlük Fark (2G)</option>
+          <option value="d7">7 Günlük Fark (7G)</option>
+          <option value="d30">30 Günlük Fark (30G)</option>
+          <option value="m6">6 Aylık Fark (6A)</option>
+          <option value="y1">1 Yıllık Fark (1Y)</option>
+        </select>
+        <button onclick="toggleDrawer()">Veri Yapıştır / JSON</button>
+        <button class="primary" onclick="render()">Yenile</button>
+      </div>
+    </div>
+
+    <div class="idx-grid" id="idxGrid"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Hisse (BIST Tüm)</th>
+            <th>Son</th>
+            <th>1G</th>
+            <th>2G</th>
+            <th>7G</th>
+            <th>30G</th>
+            <th>6A</th>
+            <th>1Y</th>
+          </tr>
+        </thead>
+        <tbody id="stockBody"></tbody>
+      </table>
+    </div>
+
+    <div class="drawer" id="drawer">
+      <div class="sub" style="margin-bottom:8px;">
+        CSV satırları: <code>KOD,SON,1G,2G,7G,30G,6A,1Y</code> (örnek veri tarayıcıda saklanır)
+      </div>
+      <textarea id="csvInput"></textarea>
+      <div style="margin-top:8px; display:flex; gap:8px;">
+        <button class="primary" onclick="applyCsv()">Tabloyu Güncelle</button>
+        <button onclick="resetSample()">25 Hisselik Örnek Veriye Dön</button>
+      </div>
+    </div>
   </div>
-  <div class="tabs" id="tabs"></div>
-  <div id="list"></div>
+
   <script>
-    const RULES = [
-      { id: 'all', label: 'Tümü' },
-      { id: 'up5', label: '1) +%5 Yükselen' },
-      { id: 'dn5', label: '2) -%5 Düşen' },
-      { id: 'streak3', label: '3) 3 Gün -%3+' },
-      { id: 'vol10', label: '4) Hacim +%10+' }
+    const INDICES = [
+      { code: "XU030", name: "BIST 30", last: 11420.5, d1: 1.15, d2: 1.80, d7: 3.40, d30: 8.20, m6: 19.5, y1: 42.1 },
+      { code: "XU050", name: "BIST 50", last: 10890.2, d1: 0.92, d2: 1.45, d7: 2.85, d30: 7.10, m6: 17.8, y1: 39.4 },
+      { code: "XU100", name: "BIST 100", last: 10245.8, d1: -0.34, d2: 0.40, d7: 1.90, d30: 6.05, m6: 15.2, y1: 35.7 },
+      { code: "XUTUM", name: "BIST Tüm", last: 11980.0, d1: 0.58, d2: 1.12, d7: 2.30, d30: 6.75, m6: 16.4, y1: 37.9 }
     ];
-    let activeTab = 'all';
-    const rawEl = document.getElementById('raw');
-    rawEl.value = localStorage.getItem('bist_raw') || '';
 
-    function buildTabs() {
-      const el = document.getElementById('tabs');
-      el.innerHTML = RULES.map(r =>
-        `<div class="tab ${r.id===activeTab?'active':''}" onclick="setTab('${r.id}')">${r.label}</div>`
-      ).join('');
+    const SAMPLE_CSV = [
+      "THYAO,312.50,5.60,7.10,9.40,14.20,28.50,54.00",
+      "ASELS,78.40,4.85,6.30,9.10,16.40,35.20,78.60",
+      "PGSUS,245.20,3.90,5.10,8.20,12.50,24.10,49.30",
+      "BIMAS,518.00,3.15,4.05,6.80,11.90,22.70,51.20",
+      "TCELL,104.60,2.75,3.60,5.40,10.20,19.80,44.50",
+      "TUPRS,168.90,2.40,3.10,4.90,9.30,17.40,36.80",
+      "KCHOL,218.00,1.45,2.90,5.10,9.80,21.00,46.30",
+      "SAHOL,98.75,1.20,2.15,4.30,8.60,18.90,41.20",
+      "AKBNK,64.80,0.95,1.80,3.70,7.50,16.20,39.40",
+      "YKBNK,31.40,0.80,1.50,3.20,6.90,14.80,34.10",
+      "ISCTR,14.95,0.65,1.10,2.60,6.10,13.50,31.70",
+      "GARAN,126.30,0.50,0.95,2.40,5.80,15.10,42.90",
+      "SISE,48.20,0.35,0.70,1.90,4.50,10.40,22.60",
+      "ENKAI,53.60,0.15,0.45,1.60,4.90,12.30,29.80",
+      "TTKOM,51.90,-0.25,-0.10,1.20,3.80,9.60,25.40",
+      "FROTO,1045.00,-0.60,-0.90,0.80,3.10,8.20,21.50",
+      "TOASO,234.50,-0.85,-1.40,-2.10,2.40,6.70,18.30",
+      "EREGL,54.25,-1.20,-2.10,-4.50,3.80,11.20,24.70",
+      "KRDMD,28.70,-1.55,-2.60,-4.10,1.90,7.40,16.90",
+      "PETKM,21.30,-1.95,-3.10,-5.30,-2.80,4.10,12.50",
+      "ARCLK,142.80,-2.40,-3.80,-6.20,-4.90,2.30,9.80",
+      "EKGYO,13.45,-2.85,-4.40,-7.10,-6.20,-3.50,6.40",
+      "HEKTS,18.90,-3.40,-6.80,-9.90,-19.50,-31.00,-41.50",
+      "KOZAL,24.60,-4.10,-6.20,-8.70,-11.40,-16.80,-23.20",
+      "SASA,44.10,-5.80,-8.40,-12.10,-15.00,-22.40,-18.20"
+    ].join("\n");
+
+    const sortEl = document.getElementById("sortSelect");
+    const csvEl = document.getElementById("csvInput");
+
+    function fmtPct(v) {
+      const sign = v > 0 ? "+" : "";
+      const cls = v >= 0 ? "up" : "dn";
+      return `<span class="badge ${cls}">${sign}${v.toFixed(2)}%</span>`;
     }
-    function setTab(id) { activeTab = id; buildTabs(); render(); }
 
-    function parseRows() {
-      return rawEl.value.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
-        const p = line.replace(/,/g, '.').split(/\s+/);
-        const sym = (p[0] || '').toUpperCase();
-        const chg = parseFloat((p[1] || '0').replace('%','')) || 0;
-        const volRatio = parseFloat(p[2] || '0') || 0; // 1.10 = +%10
-        const streak3 = p[3] === '1' || p[3]?.toLowerCase() === 'true';
-        return { sym, chg, volRatio, streak3 };
-      }).filter(x => x.sym);
+    function renderIndices() {
+      const key = sortEl.value;
+      const grid = document.getElementById("idxGrid");
+      grid.innerHTML = INDICES.map(i => `
+        <div class="idx-card">
+          <div class="idx-head">
+            <span class="idx-code">${i.code}</span>
+            <span class="idx-name">${i.name}</span>
+          </div>
+          <div class="idx-val">${i.last.toLocaleString("tr-TR", { minimumFractionDigits: 2 })}</div>
+          ${fmtPct(i[key])}
+        </div>
+      `).join("");
+    }
+
+    function parseStocks() {
+      const text = (localStorage.getItem("bist_rev_csv") || SAMPLE_CSV).trim();
+      return text.split("\n").map(line => {
+        const p = line.split(",").map(s => s.trim());
+        return {
+          sym: (p[0] || "").toUpperCase(),
+          last: parseFloat(p[1]) || 0,
+          d1: parseFloat(p[2]) || 0,
+          d2: parseFloat(p[3]) || 0,
+          d7: parseFloat(p[4]) || 0,
+          d30: parseFloat(p[5]) || 0,
+          m6: parseFloat(p[6]) || 0,
+          y1: parseFloat(p[7]) || 0
+        };
+      }).filter(r => r.sym);
     }
 
     function render() {
-      localStorage.setItem('bist_raw', rawEl.value);
-      const rows = parseRows();
-      const filtered = rows.filter(r => {
-        if (activeTab === 'up5') return r.chg >= 5;
-        if (activeTab === 'dn5') return r.chg <= -5;
-        if (activeTab === 'streak3') return r.streak3;
-        if (activeTab === 'vol10') return r.volRatio >= 1.10;
-        return true;
-      });
-      const list = document.getElementById('list');
-      if (!filtered.length) {
-        list.innerHTML = '<div class="meta">Bu kurala uyan kayıt yok.</div>';
-        return;
-      }
-      list.innerHTML = filtered.map(r => `
-        <div class="card">
-          <div>
-            <strong>${r.sym}</strong>
-            <div class="meta">Hacim/Ort20: ${r.volRatio ? r.volRatio.toFixed(2)+'x' : '-'} · 3G -%3+: ${r.streak3 ? 'Evet' : 'Hayır'}</div>
-          </div>
-          <div class="${r.chg >= 0 ? 'up' : 'dn'}">${r.chg >= 0 ? '+' : ''}${r.chg.toFixed(2)}%</div>
-        </div>
-      `).join('');
+      const key = sortEl.value;
+      renderIndices();
+      const rows = parseStocks().sort((a, b) => b[key] - a[key]);
+      document.getElementById("stockBody").innerHTML = rows.map(r => `
+        <tr>
+          <td class="sym">${r.sym}</td>
+          <td>${r.last.toFixed(2)}</td>
+          <td>${fmtPct(r.d1)}</td>
+          <td>${fmtPct(r.d2)}</td>
+          <td>${fmtPct(r.d7)}</td>
+          <td>${fmtPct(r.d30)}</td>
+          <td>${fmtPct(r.m6)}</td>
+          <td>${fmtPct(r.y1)}</td>
+        </tr>
+      `).join("");
+      document.getElementById("metaInfo").textContent =
+        "Sıralama: " + sortEl.options[sortEl.selectedIndex].text + " · Toplam " + rows.length + " hisse · Son güncelleme: " + new Date().toLocaleTimeString("tr-TR");
     }
 
-    async function pasteFromClipboard() {
-      try {
-        rawEl.value = await navigator.clipboard.readText();
-        render();
-      } catch {
-        rawEl.focus();
+    function toggleDrawer() {
+      const d = document.getElementById("drawer");
+      d.classList.toggle("open");
+      if (d.classList.contains("open")) {
+        csvEl.value = localStorage.getItem("bist_rev_csv") || SAMPLE_CSV;
       }
     }
-    function clearAll() { rawEl.value = ''; localStorage.removeItem('bist_raw'); render(); }
-    buildTabs();
+    function applyCsv() {
+      localStorage.setItem("bist_rev_csv", csvEl.value);
+      render();
+    }
+    function resetSample() {
+      localStorage.removeItem("bist_rev_csv");
+      csvEl.value = SAMPLE_CSV;
+      render();
+    }
+
     render();
   </script>
 </body>
