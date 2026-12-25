@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BIST 15Dk Radar</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --txt:#f8fafc; --muted:#94a3b8; --up:#22c55e; --dn:#ef4444; --acc:#38bdf8; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--txt); padding:14px; }
+    h1 { font-size:1.1rem; margin:0 0 4px; }
+    .sub { color:var(--muted); font-size:0.8rem; margin-bottom:12px; }
+    textarea { width:100%; min-height:110px; border-radius:10px; border:1px solid #334155; background:#020617; color:var(--txt); padding:10px; font-size:0.9rem; }
+    .row { display:flex; gap:8px; margin:10px 0; flex-wrap:wrap; }
+    button { border:0; border-radius:8px; padding:9px 12px; font-weight:600; cursor:pointer; background:var(--acc); color:#020617; }
+    button.sec { background:#334155; color:var(--txt); }
+    .tabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; margin-bottom:10px; }
+    .tab { background:var(--card); color:var(--muted); padding:7px 10px; border-radius:8px; font-size:0.8rem; white-space:nowrap; }
+    .tab.active { background:var(--acc); color:#020617; font-weight:700; }
+    .card { background:var(--card); border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; }
+    .up { color:var(--up); font-weight:700; }
+    .dn { color:var(--dn); font-weight:700; }
+    .meta { color:var(--muted); font-size:0.78rem; }
+  </style>
+</head>
+<body>
+  <h1>BIST 4-Kural Mobil Pano</h1>
+  <div class="sub">Format: <code>THYAO +5.4 1.25 0</code> (Kod, %Fark, Hacim/Ort20, 3GünEnAz%3Düşüş: 1/0)</div>
+  <textarea id="raw" placeholder="Örnek:&#10;THYAO +5.6 1.35 0&#10;SASA -5.8 1.40 0&#10;HEKTS -3.5 1.15 1&#10;ASELS +1.2 1.22 0"></textarea>
+  <div class="row">
+    <button onclick="pasteFromClipboard()">Panodan Yapıştır</button>
+    <button onclick="render()">Listeyi Güncelle</button>
+    <button class="sec" onclick="clearAll()">Temizle</button>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div id="list"></div>
+  <script>
+    const RULES = [
+      { id: 'all', label: 'Tümü' },
+      { id: 'up5', label: '1) +%5 Yükselen' },
+      { id: 'dn5', label: '2) -%5 Düşen' },
+      { id: 'streak3', label: '3) 3 Gün -%3+' },
+      { id: 'vol10', label: '4) Hacim +%10+' }
+    ];
+    let activeTab = 'all';
+    const rawEl = document.getElementById('raw');
+    rawEl.value = localStorage.getItem('bist_raw') || '';
+
+    function buildTabs() {
+      const el = document.getElementById('tabs');
+      el.innerHTML = RULES.map(r =>
+        `<div class="tab ${r.id===activeTab?'active':''}" onclick="setTab('${r.id}')">${r.label}</div>`
+      ).join('');
+    }
+    function setTab(id) { activeTab = id; buildTabs(); render(); }
+
+    function parseRows() {
+      return rawEl.value.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
+        const p = line.replace(/,/g, '.').split(/\s+/);
+        const sym = (p[0] || '').toUpperCase();
+        const chg = parseFloat((p[1] || '0').replace('%','')) || 0;
+        const volRatio = parseFloat(p[2] || '0') || 0; // 1.10 = +%10
+        const streak3 = p[3] === '1' || p[3]?.toLowerCase() === 'true';
+        return { sym, chg, volRatio, streak3 };
+      }).filter(x => x.sym);
+    }
+
+    function render() {
+      localStorage.setItem('bist_raw', rawEl.value);
+      const rows = parseRows();
+      const filtered = rows.filter(r => {
+        if (activeTab === 'up5') return r.chg >= 5;
+        if (activeTab === 'dn5') return r.chg <= -5;
+        if (activeTab === 'streak3') return r.streak3;
+        if (activeTab === 'vol10') return r.volRatio >= 1.10;
+        return true;
+      });
+      const list = document.getElementById('list');
+      if (!filtered.length) {
+        list.innerHTML = '<div class="meta">Bu kurala uyan kayıt yok.</div>';
+        return;
+      }
+      list.innerHTML = filtered.map(r => `
+        <div class="card">
+          <div>
+            <strong>${r.sym}</strong>
+            <div class="meta">Hacim/Ort20: ${r.volRatio ? r.volRatio.toFixed(2)+'x' : '-'} · 3G -%3+: ${r.streak3 ? 'Evet' : 'Hayır'}</div>
+          </div>
+          <div class="${r.chg >= 0 ? 'up' : 'dn'}">${r.chg >= 0 ? '+' : ''}${r.chg.toFixed(2)}%</div>
+        </div>
+      `).join('');
+    }
+
+    async function pasteFromClipboard() {
+      try {
+        rawEl.value = await navigator.clipboard.readText();
+        render();
+      } catch {
+        rawEl.focus();
+      }
+    }
+    function clearAll() { rawEl.value = ''; localStorage.removeItem('bist_raw'); render(); }
+    buildTabs();
+    render();
+  </script>
+</body>
+</html>
