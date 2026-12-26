@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BIST Rapor - Endeks &amp; Hisse</title>
+  <style>
+    :root {
+      --bg: #0b111a;
+      --panel: #121b27;
+      --panel-2: #182434;
+      --border: #253447;
+      --txt: #e6edf5;
+      --muted: #8fa3b8;
+      --up: #16a34a;
+      --up-bg: rgba(22, 163, 74, 0.14);
+      --dn: #ef4444;
+      --dn-bg: rgba(239, 68, 68, 0.14);
+      --acc: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--txt); padding: 14px; }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0; font-size: 20px; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, button, textarea, input {
+      background: var(--panel); color: var(--txt); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-size: 13px;
+    }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--acc); }
+    button.primary { background: var(--acc); color: #06131d; border: none; font-weight: 600; }
+    .grid-idx {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+    }
+    .card .k { color: var(--muted); font-size: 12px; }
+    .card .v { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    .card .chg { font-size: 12px; margin-top: 4px; }
+    .up { color: #4ade80; }
+    .dn { color: #f87171; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+    .pill.up { background: var(--up-bg); color: #4ade80; }
+    .pill.dn { background: var(--dn-bg); color: #f87171; }
+    .table-wrap {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 760px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--panel-2); color: var(--muted); font-weight: 600; position: sticky; top: 0; }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .drawer {
+      display: none; margin-top: 14px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    }
+    .drawer.open { display: block; }
+    textarea { width: 100%; min-height: 150px; margin-top: 8px; font-family: ui-monospace, monospace; }
+    .drawer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .meta-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>BIST Radar</h1>
+        <div class="sub" id="statusSub">25 hisse yüklü • Varsayılan: Artan</div>
+      </div>
+      <div class="controls">
+        <input id="searchInput" type="search" placeholder="Hisse ara (örn. THYAO)" />
+        <select id="sortField" aria-label="Sıralama ölçütü">
+          <option value="d1" selected>1G (%)</option>
+          <option value="d2">2G (%)</option>
+          <option value="d7">7G (%)</option>
+          <option value="d30">30G (%)</option>
+          <option value="m6">6A (%)</option>
+          <option value="y1">1Y (%)</option>
+          <option value="price">Fiyat</option>
+          <option value="symbol">Sembol</option>
+        </select>
+        <select id="sortDir" aria-label="Sıralama yönü">
+          <option value="asc" selected>Artan</option>
+          <option value="desc">Azalan</option>
+        </select>
+        <button id="toggleDrawerBtn" type="button">Veri Yapıştır / JSON</button>
+      </div>
+    </div>
+
+    <div class="grid-idx" id="indexCards"></div>
+
+    <div class="meta-row">
+      <span id="countLabel">Toplam 25 hisse</span>
+      <span id="sortLabel">Sıralama: 1G (%) • Artan (Yüksek → Eksi)</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Sembol</th>
+            <th class="num">Fiyat</th>
+            <th class="num">1G</th>
+            <th class="num">2G</th>
+            <th class="num">7G</th>
+            <th class="num">30G</th>
+            <th class="num">6A</th>
+            <th class="num">1Y</th>
+          </tr>
+        </thead>
+        <tbody id="stockBody"></tbody>
+      </table>
+    </div>
+
+    <div class="drawer" id="drawer">
+      <strong>CSV / JSON Veri Girişi</strong>
+      <div class="sub">CSV formatı: <code>symbol,price,d1,d2,d7,d30,m6,y1</code></div>
+      <textarea id="dataInput"></textarea>
+      <div class="drawer-actions">
+        <button class="primary" id="applyBtn" type="button">Uygula ve Kaydet</button>
+        <button id="resetBtn" type="button">25 Hisselik Örnek Veriye Dön</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "bist_radar_rows_v3";
+
+    const INDICES = [
+      { name: "XU030", value: "11.420,50", chg: "+1,18%", up: true },
+      { name: "XU050", value: "9.895,20", chg: "+0,94%", up: true },
+      { name: "XU100", value: "10.312,80", chg: "+1,05%", up: true },
+      { name: "XUTUM", value: "12.180,10", chg: "-0,32%", up: false }
+    ];
+
+    const SAMPLE_CSV = [
+      "symbol,price,d1,d2,d7,d30,m6,y1",
+      "THYAO,318.50,4.80,5.40,8.20,14.10,24.50,42.40",
+      "ASELS,74.20,2.45,3.10,6.80,15.20,32.00,64.50",
+      "KCHOL,214.00,-0.60,1.20,2.90,6.40,18.20,41.00",
+      "AKBNK,66.85,1.12,2.05,4.30,9.80,22.40,51.20",
+      "SISE,46.10,-2.90,-1.40,-3.10,1.50,-4.20,9.80",
+      "TUPRS,168.40,0.75,1.60,3.50,7.20,12.10,24.60",
+      "YKBNK,33.90,1.95,2.80,5.10,11.40,26.00,55.30",
+      "ISCTR,15.42,0.52,1.15,2.40,6.90,19.80,44.10",
+      "EREGL,52.35,-1.20,-0.50,1.10,4.80,8.70,19.20",
+      "BIMAS,548.00,-0.35,0.85,2.10,5.60,16.40,37.80",
+      "SAHOL,108.60,1.40,2.20,4.60,10.20,21.50,46.00",
+      "GARAN,126.80,2.10,3.40,6.20,13.50,29.10,61.70",
+      "FROTO,1092.00,-0.95,0.20,1.80,4.20,11.30,27.50",
+      "TOASO,248.50,-2.15,-0.90,-1.20,2.60,5.90,16.40",
+      "PGSUS,264.20,1.65,2.50,4.90,9.10,17.80,35.20",
+      "TCELL,104.30,0.90,1.75,3.80,8.40,20.60,48.90",
+      "TTKOM,54.80,3.10,4.20,7.90,16.80,34.50,72.10",
+      "KRDMD,28.94,-3.40,-2.10,-4.50,-1.80,-7.60,6.40",
+      "OYAKC,79.15,0.45,1.10,2.70,6.10,13.90,31.00",
+      "ENKAI,53.60,1.25,1.90,3.40,7.70,15.40,33.80",
+      "KOZAL,25.40,-1.55,-0.70,0.80,3.90,9.20,21.50",
+      "SASA,43.20,-4.10,-3.20,-6.40,-9.50,-18.00,-12.40",
+      "HEKTS,4.82,-2.70,-1.95,-5.20,-8.10,-22.50,-34.00",
+      "MGROS,512.00,0.65,1.45,3.10,7.50,18.90,42.30",
+      "VESTL,76.90,-0.80,0.10,1.60,5.30,10.40,25.70"
+    ].join("\n");
+
+    const PERIOD_LABELS = {
+      d1: "1G (%)",
+      d2: "2G (%)",
+      d7: "7G (%)",
+      d30: "30G (%)",
+      m6: "6A (%)",
+      y1: "1Y (%)",
+      price: "Fiyat",
+      symbol: "Sembol"
+    };
+
+    function parseCsv(text) {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      if (!lines.length) return [];
+      const start = lines[0].toLowerCase().startsWith("symbol,") ? 1 : 0;
+      const rows = [];
+      for (let i = start; i < lines.length; i++) {
+        const parts = lines[i].split(",").map(s => s.trim());
+        if (parts.length < 2 || !parts[0]) continue;
+        rows.push({
+          symbol: parts[0].toUpperCase(),
+          price: Number(parts[1]) || 0,
+          d1: Number(parts[2]) || 0,
+          d2: Number(parts[3]) || 0,
+          d7: Number(parts[4]) || 0,
+          d30: Number(parts[5]) || 0,
+          m6: Number(parts[6]) || 0,
+          y1: Number(parts[7]) || 0
+        });
+      }
+      return rows;
+    }
+
+    function loadRows() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      } catch (_) {}
+      return parseCsv(SAMPLE_CSV);
+    }
+
+    function saveRows(rows) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(rows));
+      } catch (_) {}
+    }
+
+    let rows = loadRows();
+
+    function fmtPct(v) {
+      const sign = v > 0 ? "+" : "";
+      const cls = v >= 0 ? "up" : "dn";
+      return `<span class="pill ${cls}">${sign}${v.toFixed(2)}%</span>`;
+    }
+
+    function renderIndices() {
+      const el = document.getElementById("indexCards");
+      el.innerHTML = INDICES.map(idx => `
+        <div class="card">
+          <div class="k">${idx.name}</div>
+          <div class="v">${idx.value}</div>
+          <div class="chg ${idx.up ? "up" : "dn"}">${idx.chg}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderTable() {
+      const q = document.getElementById("searchInput").value.trim().toUpperCase();
+      const field = document.getElementById("sortField").value;
+      const dir = document.getElementById("sortDir").value;
+
+      const filtered = rows
+        .filter(r => !q || r.symbol.includes(q))
+        .slice()
+        .sort((a, b) => {
+          if (field === "symbol") {
+            return a.symbol.localeCompare(b.symbol, "tr") * (dir === "asc" ? 1 : -1);
+          }
+          const va = a[field] ?? 0;
+          const vb = b[field] ?? 0;
+          const diff = dir === "desc" ? va - vb : vb - va;
+          return diff !== 0 ? diff : a.symbol.localeCompare(b.symbol, "tr");
+        });
+
+      document.getElementById("stockBody").innerHTML = filtered.map(r => `
+        <tr>
+          <td><strong>${r.symbol}</strong></td>
+          <td class="num">${r.price.toFixed(2)}</td>
+          <td class="num">${fmtPct(r.d1)}</td>
+          <td class="num">${fmtPct(r.d2)}</td>
+          <td class="num">${fmtPct(r.d7)}</td>
+          <td class="num">${fmtPct(r.d30)}</td>
+          <td class="num">${fmtPct(r.m6)}</td>
+          <td class="num">${fmtPct(r.y1)}</td>
+        </tr>
+      `).join("");
+
+      const dirText = dir === "desc" ? "Azalan (Eksi → Yüksek)" : "Artan (Yüksek → Eksi)";
+      document.getElementById("countLabel").textContent = `Toplam ${filtered.length} hisse`;
+      document.getElementById("sortLabel").textContent = `Sıralama: ${PERIOD_LABELS[field]} • ${dirText}`;
+      document.getElementById("statusSub").textContent = `${rows.length} hisse yüklü • Varsayılan: Artan`;
+    }
+
+    document.getElementById("searchInput").addEventListener("input", renderTable);
+    document.getElementById("sortField").addEventListener("change", renderTable);
+    document.getElementById("sortDir").addEventListener("change", renderTable);
+
+    const drawer = document.getElementById("drawer");
+    const dataInput = document.getElementById("dataInput");
+
+    document.getElementById("toggleDrawerBtn").addEventListener("click", () => {
+      drawer.classList.toggle("open");
+      if (drawer.classList.contains("open") && !dataInput.value.trim()) {
+        dataInput.value = SAMPLE_CSV;
+      }
+    });
+
+    document.getElementById("applyBtn").addEventListener("click", () => {
+      const raw = dataInput.value.trim();
+      if (!raw) return;
+      let parsed = [];
+      if (raw.startsWith("[")) {
+        try {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) {
+            parsed = arr.map(x => ({
+              symbol: String(x.symbol || "").toUpperCase(),
+              price: Number(x.price) || 0,
+              d1: Number(x.d1) || 0,
+              d2: Number(x.d2) || 0,
+              d7: Number(x.d7) || 0,
+              d30: Number(x.d30) || 0,
+              m6: Number(x.m6) || 0,
+              y1: Number(x.y1) || 0
+            })).filter(x => x.symbol);
+          }
+        } catch (_) {}
+      } else {
+        parsed = parseCsv(raw);
+      }
+      if (parsed.length) {
+        rows = parsed;
+        saveRows(rows);
+        renderTable();
+      }
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      rows = parseCsv(SAMPLE_CSV);
+      saveRows(rows);
+      dataInput.value = SAMPLE_CSV;
+      renderTable();
+    });
+
+    renderIndices();
+    renderTable();
+  </script>
+</body>
+</html>
